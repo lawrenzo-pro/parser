@@ -1,10 +1,14 @@
-use std::collections::HashMap;
+use std::{collections::HashMap};
 
 use crate::lexer::{ExprTokens, Tokens};
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Expression{
     Number(i32),
     Identifier(String),
+    UnaryOperation{
+        operator: Tokens,
+        operand: Box<Expression>
+    },
     BinaryOperation{
         left: Box<Expression>,
         operator: Tokens,
@@ -15,19 +19,42 @@ pub enum Expression{
         value: Box<Expression>
     }
 }
+pub fn disambiguate_minus(tokens: Vec<ExprTokens>) -> Vec<ExprTokens> {
+    let mut result = Vec::new();
+    let mut expect_operand = true;
+    for token in tokens {
+        match token {
+            ExprTokens::Op(Tokens::Sub) if expect_operand => {
+                result.push(ExprTokens::Op(Tokens::UnaryMinus));
+            }
+            ExprTokens::Op(_) | ExprTokens::LeftParen => {
+                result.push(token);
+                expect_operand = true;
+            }
+            ExprTokens::Num(_) | ExprTokens::Ident(_) | ExprTokens::RightParen => {
+                result.push(token);
+                expect_operand = false;
+            }
+            _ => result.push(token),
+
+        }
+    }
+    result
+}
 
 fn precedence(token: &Tokens) -> i32 {
     match token {
         Tokens::Add | Tokens::Sub => 2,
         Tokens::Mul | Tokens::Div => 3,
-        Tokens::Exp => 3,
+        Tokens::Exp => 4,
         Tokens::Equals => 1,
+        Tokens::UnaryMinus => 5,
         _ => 0,
     }
 }
 fn left_associative(op: &Tokens) -> bool {
     match op{
-        Tokens::Exp | Tokens::Equals => false,
+        Tokens::Exp | Tokens::Equals | Tokens::UnaryMinus => false,
         _ => true
     }
 }
@@ -86,6 +113,10 @@ pub fn build_syntax_tree(input: Vec<ExprTokens>) -> Result<Expression, &'static 
         match token {
             ExprTokens::Num(n) => stack.push(Expression::Number(n)),
             ExprTokens::Ident(name) => stack.push(Expression::Identifier(name)),
+            ExprTokens::Op(Tokens::UnaryMinus) => {
+                let operand = stack.pop().ok_or("Invalid operand")?;
+                stack.push(Expression::UnaryOperation { operator: Tokens::UnaryMinus, operand: Box::new(operand) })
+            }
             ExprTokens::Op(op) => {
                 let right = stack.pop().ok_or("Invalid expression: missing right operand")?;
                 let left = stack.pop().ok_or("Invalid expression: missing left operand")?;
@@ -112,7 +143,7 @@ pub fn build_syntax_tree(input: Vec<ExprTokens>) -> Result<Expression, &'static 
     if stack.len() == 1 {
         Ok(stack.pop().unwrap())
     } else {
-        Err("Invalid expression: dangling operands (e.g., '5 5' with no operator)")
+        Err("Invalid expression:operands without operator")
     }
 }
 pub fn evaluate(expr: &Expression, env :&mut HashMap<String,i32>) -> Result<i32, String> {
@@ -125,6 +156,13 @@ pub fn evaluate(expr: &Expression, env :&mut HashMap<String,i32>) -> Result<i32,
             let eval_result = evaluate(value, env)?;
             env.insert(ident.clone(), eval_result);
             Ok(eval_result)
+        }
+        Expression::UnaryOperation { operator, operand } => {
+            let val = evaluate(operand, env)?;
+            match operator {
+                Tokens::UnaryMinus => Ok(-val),
+                _ => Err("Invalid unary operation".to_string())
+            }
         }
         Expression::BinaryOperation { left, operator, right } => {
             let left_val = evaluate(left, env)?;
@@ -140,12 +178,12 @@ pub fn evaluate(expr: &Expression, env :&mut HashMap<String,i32>) -> Result<i32,
                 Tokens::Mul => Ok(left_val * right_val),
                 Tokens::Exp => {
                     if right_val < 0 {
-                        Err("Error: Negative exponents not supported for integers".to_string())
+                        Err("Negative exponents not supported for integers".to_string())
                     } else {
                         Ok(left_val.pow(right_val as u32))
                     }
                 }
-                _ => Err("Error: Invalid mathematical operator".to_string()),
+                _ => Err("Invalid mathematical operator".to_string()),
 
             }
         }

@@ -3,6 +3,7 @@ pub enum Tokens{
     Add,
     Sub,
     Mul,
+    UnaryMinus,
     Div,
     Exp,
     Equals,

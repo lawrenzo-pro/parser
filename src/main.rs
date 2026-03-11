@@ -2,8 +2,6 @@ use std::{
     collections::HashMap, io::{self, Write}, process
 };
 
-use parser::lexer::{Tokens};
-use parser::syntax_analyzer::{shunting_yard,build_syntax_tree,evaluate};
 
 fn main() {
     let mut environment : HashMap<String,i32> = HashMap::new();
@@ -16,11 +14,10 @@ fn main() {
         if buff == "exit" {
             process::exit(0);
         }
-        let tokens = Tokens::get_tokens(buff.clone());
-        let exprtoks = Tokens::create_expression_tokens(tokens).unwrap();
-        let exprtoks = shunting_yard(exprtoks).unwrap();
-        let expression = build_syntax_tree(exprtoks).unwrap();
-        let result = evaluate(&expression, &mut environment).unwrap();
-        println!("{result}")
+        let result = parser::evaluator::evaluate_expression(buff,&mut environment);
+        match result {
+            Ok(value) => println!("{value}"),
+            Err(e) => println!("Error: {e}")
+        };
     }
 }
