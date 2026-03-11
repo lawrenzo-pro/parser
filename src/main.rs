@@ -21,6 +21,6 @@ fn main() {
         let exprtoks = shunting_yard(exprtoks).unwrap();
         let expression = build_syntax_tree(exprtoks).unwrap();
         let result = evaluate(&expression, &mut environment).unwrap();
-        println!("{buff} = {result}")
+        println!("{result}")
     }
 }
