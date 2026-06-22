@@ -1,5 +1,8 @@
 use std::{collections::HashMap};
-
+#[derive(Debug,Clone,PartialEq, Eq)]
+pub struct TokStream{
+    tokens: Vec<ExprTokens>
+}
 use crate::lexer::{ExprTokens, Tokens};
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Expression{
@@ -19,29 +22,6 @@ pub enum Expression{
         value: Box<Expression>
     }
 }
-pub fn disambiguate_minus(tokens: Vec<ExprTokens>) -> Vec<ExprTokens> {
-    let mut result = Vec::new();
-    let mut expect_operand = true;
-    for token in tokens {
-        match token {
-            ExprTokens::Op(Tokens::Sub) if expect_operand => {
-                result.push(ExprTokens::Op(Tokens::UnaryMinus));
-            }
-            ExprTokens::Op(_) | ExprTokens::LeftParen => {
-                result.push(token);
-                expect_operand = true;
-            }
-            ExprTokens::Num(_) | ExprTokens::Ident(_) | ExprTokens::RightParen => {
-                result.push(token);
-                expect_operand = false;
-            }
-            _ => result.push(token),
-
-        }
-    }
-    result
-}
-
 fn precedence(token: &Tokens) -> i32 {
     match token {
         Tokens::Add | Tokens::Sub => 2,
@@ -58,10 +38,74 @@ fn left_associative(op: &Tokens) -> bool {
         _ => true
     }
 }
-pub fn shunting_yard(input: Vec<ExprTokens>) -> Result<Vec<ExprTokens>, &'static str> {
+impl TokStream{
+   pub fn new(input: Vec<ExprTokens>) -> Self{
+    Self { tokens: input }
+   }
+   pub fn from_tokens(input: Vec<Tokens>) -> Result<TokStream, &'static str>{
+        let mut expr_tokens = Vec::new();
+        let mut current_ident = String::new();
+        let mut current_num = String::new();
+        for token in input{
+            if !matches!(token, Tokens::Ident(_)) && !current_ident.is_empty() {
+                expr_tokens.push(ExprTokens::Ident(current_ident.clone()));
+                current_ident.clear();
+            }
+            if !matches!(token, Tokens::Num(_)) && !current_num.is_empty() {
+                let num :i32 = current_num.trim().parse().unwrap();
+                expr_tokens.push(ExprTokens::Num(num));
+                current_num.clear();
+            }
+            match token{
+                Tokens::Invalid => return Err("Invalid token"),
+                Tokens::Add => expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Sub => expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Div => expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Equals=>expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Mul => expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Exp => expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Ident(c) => current_ident.push(c),
+                Tokens::Num(c) => current_num.push(c),
+                Tokens::LeftParen => expr_tokens.push(ExprTokens::LeftParen),
+                Tokens::RightParen => expr_tokens.push(ExprTokens::RightParen),
+                _ => (),
+            }
+        }
+        if !current_ident.is_empty() {
+            expr_tokens.push(ExprTokens::Ident(current_ident));
+        }
+        if !current_num.is_empty(){
+            let num :i32 = current_num.trim().parse().unwrap();
+            expr_tokens.push(ExprTokens::Num(num));
+        }
+        Ok(TokStream { tokens: expr_tokens })
+    }
+    pub fn disambiguate_minus(&self) -> Self {
+    let mut result = Vec::new();
+    let mut expect_operand = true;
+    for token in self.tokens.clone() {
+        match token {
+            ExprTokens::Op(Tokens::Sub) if expect_operand => {
+                result.push(ExprTokens::Op(Tokens::UnaryMinus));
+            }
+            ExprTokens::Op(_) | ExprTokens::LeftParen => {
+                result.push(token);
+                expect_operand = true;
+            }
+            ExprTokens::Num(_) | ExprTokens::Ident(_) | ExprTokens::RightParen => {
+                result.push(token);
+                expect_operand = false;
+            }
+            _ => result.push(token),
+
+        }
+    }
+    return TokStream { tokens: result }
+}
+pub fn shunting_yard(&self) -> Result<Self, &'static str> {
     let mut output = Vec::new();
     let mut operator_stack : Vec<ExprTokens> = Vec::new();
-    for token in input {
+    for token in self.tokens.clone(){
         match token{
             ExprTokens::Num(_) | ExprTokens::Ident(_) => output.push(token),
             ExprTokens::LeftParen => operator_stack.push(token),
@@ -105,11 +149,11 @@ pub fn shunting_yard(input: Vec<ExprTokens>) -> Result<Vec<ExprTokens>, &'static
         }
         output.push(top)
     }
-    Ok(output)
+    Ok(TokStream { tokens: output })
 }
-pub fn build_syntax_tree(input: Vec<ExprTokens>) -> Result<Expression, &'static str>{
+pub fn build_syntax_tree(&self) -> Result<Expression, &'static str>{
     let mut stack: Vec<Expression> = Vec::new();
-    for token in input {
+    for token in self.tokens.clone() {
         match token {
             ExprTokens::Num(n) => stack.push(Expression::Number(n)),
             ExprTokens::Ident(name) => stack.push(Expression::Identifier(name)),
@@ -146,27 +190,30 @@ pub fn build_syntax_tree(input: Vec<ExprTokens>) -> Result<Expression, &'static 
         Err("Invalid expression:operands without operator")
     }
 }
-pub fn evaluate(expr: &Expression, env :&mut HashMap<String,i32>) -> Result<i32, String> {
-    match expr {
+    
+}
+impl Expression{
+    pub fn evaluate(&self, env :&mut HashMap<String,i32>) -> Result<i32, String> {
+    match self{
         Expression::Number(num) => Ok(*num),
         Expression::Identifier(name) => {
             env.get(name).copied().ok_or_else(|| format!("variable {name} is undefined!"))
         }
         Expression::Assignment { ident, value } => {
-            let eval_result = evaluate(value, env)?;
+            let eval_result = value.evaluate(env)?;
             env.insert(ident.clone(), eval_result);
             Ok(eval_result)
         }
         Expression::UnaryOperation { operator, operand } => {
-            let val = evaluate(operand, env)?;
+            let val = operand.evaluate(env)?;
             match operator {
                 Tokens::UnaryMinus => Ok(-val),
                 _ => Err("Invalid unary operation".to_string())
             }
         }
         Expression::BinaryOperation { left, operator, right } => {
-            let left_val = evaluate(left, env)?;
-            let right_val = evaluate(right, env)?;
+            let left_val = left.evaluate(env)?;
+            let right_val = right.evaluate(env)?;
             match operator {
                 Tokens::Add => Ok(left_val+right_val),
                 Tokens::Sub => Ok(left_val - right_val),
@@ -189,48 +236,46 @@ pub fn evaluate(expr: &Expression, env :&mut HashMap<String,i32>) -> Result<i32,
         }
     }
 }
+}
 #[cfg(test)]
 mod tests{
     use std::collections::HashMap;
 
-    use crate::{lexer::ExprTokens, syntax_analyzer::{build_syntax_tree, evaluate, shunting_yard}, *};
+    use crate::{lexer::ExprTokens, syntax_analyzer::{TokStream, }, *};
     #[test]
     fn shunting_yard_expr_test(){
-        let expr = lexer::Tokens::create_expression_tokens(lexer::Tokens::get_tokens("1 + 12".to_string())).unwrap();
+        let expr = TokStream::from_tokens(lexer::Tokens::get_tokens("1 + 12".to_string())).unwrap();
         let expected = vec![ExprTokens::Num(1),ExprTokens::Num(12),ExprTokens::Op(lexer::Tokens::Add)];
-        let after_shunt = shunting_yard(expr).unwrap();
-        assert_eq!(after_shunt,expected);
+        let tok_expected = TokStream{tokens: expected};
+        let after_shunt = expr.shunting_yard().unwrap();
+        assert_eq!(after_shunt.tokens,tok_expected.tokens);
     }
         #[test]
     fn shunting_yard_assign_test(){
-        let expr = lexer::Tokens::create_expression_tokens(lexer::Tokens::get_tokens("age = 1 + 12".to_string())).unwrap();
+        let expr = TokStream::from_tokens(lexer::Tokens::get_tokens("age = 1 + 12".to_string())).unwrap();
         let expected = vec![ExprTokens::Ident("age".to_string()),ExprTokens::Num(1),ExprTokens::Num(12),ExprTokens::Op(lexer::Tokens::Add),ExprTokens::Op(lexer::Tokens::Equals)];
-        let after_shunt = shunting_yard(expr).unwrap();
-        assert_eq!(after_shunt,expected);
+        let after_shunt = expr.shunting_yard().unwrap();
+        assert_eq!(after_shunt.tokens,expected);
     }
     #[test]
     fn eval_expression(){
         let tokens = lexer::Tokens::get_tokens("1 + 22/2 * 2".to_string());
-        let exprtoks = lexer::Tokens::create_expression_tokens(tokens).unwrap();
-        let exprtoks = shunting_yard(exprtoks).unwrap();
-        let expression = build_syntax_tree(exprtoks).unwrap();
+        let expr = TokStream::from_tokens(tokens).unwrap()
+        .disambiguate_minus().shunting_yard().unwrap().build_syntax_tree().unwrap();
         let mut environment :HashMap<String, i32>= HashMap::new();
-        let result = evaluate(&expression, &mut environment).unwrap();
+        let result = expr.evaluate(&mut environment).unwrap();
         assert_eq!(result, 23);
     }
     #[test]
     fn eval_assignment(){
         let tokens = lexer::Tokens::get_tokens("age = 1 + 22/2 * 2".to_string());
-        let exprtoks = lexer::Tokens::create_expression_tokens(tokens).unwrap();
-        let exprtoks = shunting_yard(exprtoks).unwrap();
-        let expression = build_syntax_tree(exprtoks).unwrap();
+        let exp = TokStream::from_tokens(tokens).unwrap().disambiguate_minus()
+        .shunting_yard().unwrap().build_syntax_tree().unwrap();
         let mut environment :HashMap<String, i32>= HashMap::new();
-        let _ = evaluate(&expression, &mut environment).unwrap();
+        let _ =  exp.evaluate(&mut environment).unwrap();
         let tokens = lexer::Tokens::get_tokens("age".to_string());
-        let exprtoks = lexer::Tokens::create_expression_tokens(tokens).unwrap();
-        let exprtoks = shunting_yard(exprtoks).unwrap();
-        let expression = build_syntax_tree(exprtoks).unwrap();
-        let result = evaluate(&expression, &mut environment).unwrap();
+        let result = TokStream::from_tokens(tokens)
+        .unwrap().disambiguate_minus().shunting_yard().unwrap().build_syntax_tree().unwrap().evaluate(&mut environment).unwrap();
         assert_eq!(result, 23);
     }
 }

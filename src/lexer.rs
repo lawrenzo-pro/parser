@@ -88,7 +88,9 @@ impl Tokens{
 }
 #[cfg(test)]
 mod tests{
-    use super::*;
+    use crate::syntax_analyzer::TokStream;
+
+use super::*;
     #[test]
     fn calculation_expression_tokens() {
         let expr = String::from("1 + 1 / 2");
@@ -105,15 +107,15 @@ mod tests{
     fn calculation_expression_to_exprtokens(){
         let expr = Tokens::get_tokens(String::from("11+36"));
         let expected_out = vec![ExprTokens::Num(11),ExprTokens::Op(Tokens::Add),ExprTokens::Num(36)];
-        let expr = Tokens::create_expression_tokens(expr).unwrap();
-        assert_eq!(expr,expected_out);
+        let expr = TokStream::from_tokens(expr).unwrap();
+        assert_eq!(expr,TokStream::new(expected_out));
     }
      #[test]
     fn assign_expression_to_exprtokens(){
         let expr = Tokens::get_tokens(String::from("age     = 36"));
         let expected_out = vec![ExprTokens::Ident(String::from("age")),ExprTokens::Op(Tokens::Equals),ExprTokens::Num(36)];
-        let expr = Tokens::create_expression_tokens(expr).unwrap();
-        assert_eq!(expr,expected_out);
+        let expr =TokStream::from_tokens(expr).unwrap();
+        assert_eq!(expr,TokStream::new(expected_out));
     }
     
 }
