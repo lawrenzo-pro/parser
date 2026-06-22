@@ -47,44 +47,6 @@ impl Tokens{
         //
         return tokens;
     }
-    pub fn create_expression_tokens(input: Vec<Tokens>) -> Result<Vec<ExprTokens>, &'static str>{
-        let mut expr_tokens = Vec::new();
-        let mut current_ident = String::new();
-        let mut current_num = String::new();
-        for token in input{
-            if !matches!(token, Tokens::Ident(_)) && !current_ident.is_empty() {
-                expr_tokens.push(ExprTokens::Ident(current_ident.clone()));
-                current_ident.clear();
-            }
-            if !matches!(token, Tokens::Num(_)) && !current_num.is_empty() {
-                let num :i32 = current_num.trim().parse().unwrap();
-                expr_tokens.push(ExprTokens::Num(num));
-                current_num.clear();
-            }
-            match token{
-                Tokens::Invalid => return Err("Invalid token"),
-                Tokens::Add => expr_tokens.push(ExprTokens::Op(token)),
-                Tokens::Sub => expr_tokens.push(ExprTokens::Op(token)),
-                Tokens::Div => expr_tokens.push(ExprTokens::Op(token)),
-                Tokens::Equals=>expr_tokens.push(ExprTokens::Op(token)),
-                Tokens::Mul => expr_tokens.push(ExprTokens::Op(token)),
-                Tokens::Exp => expr_tokens.push(ExprTokens::Op(token)),
-                Tokens::Ident(c) => current_ident.push(c),
-                Tokens::Num(c) => current_num.push(c),
-                Tokens::LeftParen => expr_tokens.push(ExprTokens::LeftParen),
-                Tokens::RightParen => expr_tokens.push(ExprTokens::RightParen),
-                _ => (),
-            }
-        }
-        if !current_ident.is_empty() {
-            expr_tokens.push(ExprTokens::Ident(current_ident));
-        }
-        if !current_num.is_empty(){
-            let num :i32 = current_num.trim().parse().unwrap();
-            expr_tokens.push(ExprTokens::Num(num));
-        }
-        Ok(expr_tokens)
-    }
 }
 #[cfg(test)]
 mod tests{
