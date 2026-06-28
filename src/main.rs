@@ -1,10 +1,11 @@
 use std::{
-    collections::HashMap, io::{self, Write}, process
+    collections::HashMap,
+    io::{self, Write},
+    process,
 };
 
-
 fn main() {
-    let mut environment : HashMap<String,i32> = HashMap::new();
+    let mut environment: HashMap<String, i32> = HashMap::new();
     loop {
         let mut buff = String::new();
         print!(">> ");
@@ -14,10 +15,10 @@ fn main() {
         if buff == "exit" {
             process::exit(0);
         }
-        let result = parser::evaluator::evaluate_expression(buff,&mut environment);
+        let result = parser::evaluator::evaluate_expression(buff, &mut environment);
         match result {
             Ok(value) => println!("{value}"),
-            Err(e) => println!("Error: {e}")
+            Err(e) => println!("Error: {e}"),
         };
     }
 }

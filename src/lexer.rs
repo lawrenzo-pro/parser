@@ -1,5 +1,5 @@
 #[derive(Debug, Clone, Eq, PartialEq, Copy)]
-pub enum Tokens{
+pub enum Tokens {
     Add,
     Sub,
     Mul,
@@ -13,21 +13,21 @@ pub enum Tokens{
     RightParen,
     WhiteSpace,
     Newline,
-    Invalid
+    Invalid,
 }
 #[derive(Debug, Clone, Eq, PartialEq)]
-pub enum ExprTokens{
+pub enum ExprTokens {
     Op(Tokens),
     Num(i32),
     Ident(String),
     LeftParen,
     RightParen,
-    Invalid
+    Invalid,
 }
-impl Tokens{
-    pub fn get_tokens(input : String) -> Vec<Tokens>{
+impl Tokens {
+    pub fn get_tokens(input: String) -> Vec<Tokens> {
         let mut tokens = Vec::new();
-        for ch in input.chars(){
+        for ch in input.chars() {
             match ch {
                 '0'..='9' => tokens.push(Self::Num(ch)),
                 ' ' => tokens.push(Self::WhiteSpace),
@@ -41,7 +41,7 @@ impl Tokens{
                 '=' => tokens.push(Self::Equals),
                 '(' => tokens.push(Self::LeftParen),
                 ')' => tokens.push(Self::RightParen),
-                _ => tokens.push(Self::Invalid)
+                _ => tokens.push(Self::Invalid),
             }
         }
         //
@@ -49,35 +49,52 @@ impl Tokens{
     }
 }
 #[cfg(test)]
-mod tests{
+mod tests {
     use crate::syntax_analyzer::TokStream;
 
-use super::*;
+    use super::*;
     #[test]
     fn calculation_expression_tokens() {
         let expr = String::from("1 + 1 / 2");
-        let expected_out = vec![Tokens::Num('1'),Tokens::WhiteSpace,Tokens::Add,Tokens::WhiteSpace,Tokens::Num('1'),Tokens::WhiteSpace,Tokens::Div,Tokens::WhiteSpace,Tokens::Num('2')];
-        assert_eq!(Tokens::get_tokens(expr),expected_out);
+        let expected_out = vec![
+            Tokens::Num('1'),
+            Tokens::WhiteSpace,
+            Tokens::Add,
+            Tokens::WhiteSpace,
+            Tokens::Num('1'),
+            Tokens::WhiteSpace,
+            Tokens::Div,
+            Tokens::WhiteSpace,
+            Tokens::Num('2'),
+        ];
+        assert_eq!(Tokens::get_tokens(expr), expected_out);
     }
     #[test]
     fn assign_expression_tokens() {
         let expr = String::from("a=5");
-        let expected_out = vec![Tokens::Ident('a'),Tokens::Equals,Tokens::Num('5')];
-        assert_eq!(Tokens::get_tokens(expr),expected_out);
+        let expected_out = vec![Tokens::Ident('a'), Tokens::Equals, Tokens::Num('5')];
+        assert_eq!(Tokens::get_tokens(expr), expected_out);
     }
     #[test]
-    fn calculation_expression_to_exprtokens(){
+    fn calculation_expression_to_exprtokens() {
         let expr = Tokens::get_tokens(String::from("11+36"));
-        let expected_out = vec![ExprTokens::Num(11),ExprTokens::Op(Tokens::Add),ExprTokens::Num(36)];
+        let expected_out = vec![
+            ExprTokens::Num(11),
+            ExprTokens::Op(Tokens::Add),
+            ExprTokens::Num(36),
+        ];
         let expr = TokStream::from_tokens(expr).unwrap();
-        assert_eq!(expr,TokStream::new(expected_out));
+        assert_eq!(expr, TokStream::new(expected_out));
     }
-     #[test]
-    fn assign_expression_to_exprtokens(){
+    #[test]
+    fn assign_expression_to_exprtokens() {
         let expr = Tokens::get_tokens(String::from("age     = 36"));
-        let expected_out = vec![ExprTokens::Ident(String::from("age")),ExprTokens::Op(Tokens::Equals),ExprTokens::Num(36)];
-        let expr =TokStream::from_tokens(expr).unwrap();
-        assert_eq!(expr,TokStream::new(expected_out));
+        let expected_out = vec![
+            ExprTokens::Ident(String::from("age")),
+            ExprTokens::Op(Tokens::Equals),
+            ExprTokens::Num(36),
+        ];
+        let expr = TokStream::from_tokens(expr).unwrap();
+        assert_eq!(expr, TokStream::new(expected_out));
     }
-    
 }

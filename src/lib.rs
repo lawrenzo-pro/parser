@@ -13,9 +13,10 @@ pub mod evaluator {
     ) -> Result<i32, String> {
         let tokens = Tokens::get_tokens(input.clone());
         let result = TokStream::from_tokens(tokens)?
-                        .disambiguate_minus().shunting_yard()?
-                        .build_syntax_tree()?
-                        .evaluate(environment)?;
+            .disambiguate_minus()
+            .shunting_yard()?
+            .build_syntax_tree()?
+            .evaluate(environment)?;
         Ok(result)
     }
 }
