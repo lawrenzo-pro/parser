@@ -1,5 +1,7 @@
 use std::{
-    collections::HashMap, io::{self, Write}, process,
+    collections::HashMap,
+    io::{self, Write},
+    process,
 };
 
 fn main() {
@@ -8,10 +10,8 @@ fn main() {
         let mut buff = String::new();
         print!(">> ");
         io::stdout().flush().unwrap();
-        match io::stdin().read_line(&mut buff){
-            Ok(0) => {println!("Reached EOF");
-            break;
-        },
+        match io::stdin().read_line(&mut buff) {
+            Ok(0) => break,
             Ok(_) => {
                 let buff: String = buff.trim().to_owned();
                 if buff == "exit" {
@@ -22,12 +22,11 @@ fn main() {
                     Ok(value) => println!("{value}"),
                     Err(e) => println!("Error: {e}"),
                 };
-            },
+            }
             Err(e) => {
                 println!("Error reading input: {e}");
                 process::exit(1);
             }
         }
-        
     }
 }

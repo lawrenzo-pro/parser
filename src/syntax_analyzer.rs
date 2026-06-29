@@ -26,17 +26,30 @@ fn precedence(token: &Tokens) -> i32 {
     match token {
         Tokens::Add | Tokens::Sub => 2,
         Tokens::Mul | Tokens::Div => 3,
-        Tokens::Exp => 4,
+        Tokens::Exp => 5,
+        Tokens::Fact => 6,
         Tokens::Equals => 1,
-        Tokens::UnaryMinus => 5,
+        Tokens::UnaryMinus => 4,
         _ => 0,
     }
 }
 fn left_associative(op: &Tokens) -> bool {
     match op {
-        Tokens::Exp | Tokens::Equals | Tokens::UnaryMinus => false,
+        Tokens::Exp | Tokens::Fact | Tokens::Equals | Tokens::UnaryMinus => false,
         _ => true,
     }
+}
+fn fact(n: i128) -> Result<i128, String> {
+    if n < 0 {
+        return Err("Factorial is not defined for negative numbers".to_string());
+    }
+    let mut result: i128 = 1;
+    for i in 1..=n {
+        result = result
+            .checked_mul(i)
+            .ok_or_else(|| "Factorial resulted in overflow".to_string())?;
+    }
+    Ok(result)
 }
 impl TokStream {
     pub fn new(input: Vec<ExprTokens>) -> Self {
@@ -64,6 +77,7 @@ impl TokStream {
                 Tokens::Equals => expr_tokens.push(ExprTokens::Op(token)),
                 Tokens::Mul => expr_tokens.push(ExprTokens::Op(token)),
                 Tokens::Exp => expr_tokens.push(ExprTokens::Op(token)),
+                Tokens::Fact => expr_tokens.push(ExprTokens::Op(token)),
                 Tokens::Ident(c) => current_ident.push(c),
                 Tokens::Num(c) => current_num.push(c),
                 Tokens::LeftParen => expr_tokens.push(ExprTokens::LeftParen),
@@ -164,6 +178,15 @@ impl TokStream {
                         operand: Box::new(operand),
                     })
                 }
+                ExprTokens::Op(Tokens::Fact) => {
+                    let operand = stack
+                        .pop()
+                        .ok_or("Error: Mismatched operator: missing operand for factorial")?;
+                    stack.push(Expression::UnaryOperation {
+                        operator: Tokens::Fact,
+                        operand: Box::new(operand),
+                    });
+                }
                 ExprTokens::Op(op) => {
                     let right = stack
                         .pop()
@@ -220,6 +243,7 @@ impl Expression {
                 let val = operand.evaluate(env)?;
                 match operator {
                     Tokens::UnaryMinus => Ok(-val),
+                    Tokens::Fact => fact(val),
                     _ => Err("Invalid unary operation".to_string()),
                 }
             }
@@ -231,12 +255,12 @@ impl Expression {
                 let left_val = left.evaluate(env)?;
                 let right_val = right.evaluate(env)?;
                 match operator {
-                    Tokens::Add => left_val.checked_add(right_val).ok_or_else(|| {
-                        "Addition resulted in overflow".to_string()
-                    }),
-                    Tokens::Sub => left_val.checked_sub(right_val).ok_or_else(|| {
-                        "Subtraction resulted in underflow".to_string()
-                    }),
+                    Tokens::Add => left_val
+                        .checked_add(right_val)
+                        .ok_or_else(|| "Addition resulted in overflow".to_string()),
+                    Tokens::Sub => left_val
+                        .checked_sub(right_val)
+                        .ok_or_else(|| "Subtraction resulted in underflow".to_string()),
                     Tokens::Div => {
                         if right_val == 0 {
                             return Err("Division by zero is not allowed".to_string());
@@ -244,16 +268,16 @@ impl Expression {
                             Ok(left_val / right_val)
                         }
                     }
-                    Tokens::Mul => left_val.checked_mul(right_val).ok_or_else(|| {
-                        "Multiplication resulted in overflow".to_string()
-                    }),
+                    Tokens::Mul => left_val
+                        .checked_mul(right_val)
+                        .ok_or_else(|| "Multiplication resulted in overflow".to_string()),
                     Tokens::Exp => {
                         if right_val < 0 {
                             Err("Negative exponents not supported for integers".to_string())
                         } else {
-                            left_val.checked_pow(right_val as u32).ok_or_else(|| {
-                                "Exponentiation resulted in overflow".to_string()
-                            })
+                            left_val
+                                .checked_pow(right_val as u32)
+                                .ok_or_else(|| "Exponentiation resulted in overflow".to_string())
                         }
                     }
                     _ => Err("Invalid mathematical operator".to_string()),
