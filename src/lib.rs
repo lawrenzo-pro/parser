@@ -9,8 +9,8 @@ pub mod evaluator {
 
     pub fn evaluate_expression(
         input: String,
-        environment: &mut HashMap<String, i32>,
-    ) -> Result<i32, String> {
+        environment: &mut HashMap<String, i128>,
+    ) -> Result<i128, String> {
         let tokens = Tokens::get_tokens(input.clone());
         let result = TokStream::from_tokens(tokens)?
             .disambiguate_minus()

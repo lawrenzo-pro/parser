@@ -6,7 +6,7 @@ pub struct TokStream {
 use crate::lexer::{ExprTokens, Tokens};
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum Expression {
-    Number(i32),
+    Number(i128),
     Identifier(String),
     UnaryOperation {
         operator: Tokens,
@@ -52,7 +52,7 @@ impl TokStream {
                 current_ident.clear();
             }
             if !matches!(token, Tokens::Num(_)) && !current_num.is_empty() {
-                let num: i32 = current_num.trim().parse().unwrap();
+                let num: i128 = current_num.trim().parse().unwrap();
                 expr_tokens.push(ExprTokens::Num(num));
                 current_num.clear();
             }
@@ -75,7 +75,7 @@ impl TokStream {
             expr_tokens.push(ExprTokens::Ident(current_ident));
         }
         if !current_num.is_empty() {
-            let num: i32 = current_num.trim().parse().unwrap();
+            let num: i128 = current_num.trim().parse().unwrap();
             expr_tokens.push(ExprTokens::Num(num));
         }
         Ok(TokStream {
@@ -204,7 +204,7 @@ impl TokStream {
     }
 }
 impl Expression {
-    pub fn evaluate(&self, env: &mut HashMap<String, i32>) -> Result<i32, String> {
+    pub fn evaluate(&self, env: &mut HashMap<String, i128>) -> Result<i128, String> {
         match self {
             Expression::Number(num) => Ok(*num),
             Expression::Identifier(name) => env
@@ -231,8 +231,12 @@ impl Expression {
                 let left_val = left.evaluate(env)?;
                 let right_val = right.evaluate(env)?;
                 match operator {
-                    Tokens::Add => Ok(left_val + right_val),
-                    Tokens::Sub => Ok(left_val - right_val),
+                    Tokens::Add => left_val.checked_add(right_val).ok_or_else(|| {
+                        "Addition resulted in overflow".to_string()
+                    }),
+                    Tokens::Sub => left_val.checked_sub(right_val).ok_or_else(|| {
+                        "Subtraction resulted in underflow".to_string()
+                    }),
                     Tokens::Div => {
                         if right_val == 0 {
                             return Err("Division by zero is not allowed".to_string());
@@ -240,12 +244,16 @@ impl Expression {
                             Ok(left_val / right_val)
                         }
                     }
-                    Tokens::Mul => Ok(left_val * right_val),
+                    Tokens::Mul => left_val.checked_mul(right_val).ok_or_else(|| {
+                        "Multiplication resulted in overflow".to_string()
+                    }),
                     Tokens::Exp => {
                         if right_val < 0 {
                             Err("Negative exponents not supported for integers".to_string())
                         } else {
-                            Ok(left_val.pow(right_val as u32))
+                            left_val.checked_pow(right_val as u32).ok_or_else(|| {
+                                "Exponentiation resulted in overflow".to_string()
+                            })
                         }
                     }
                     _ => Err("Invalid mathematical operator".to_string()),
@@ -295,7 +303,7 @@ mod tests {
             .unwrap()
             .build_syntax_tree()
             .unwrap();
-        let mut environment: HashMap<String, i32> = HashMap::new();
+        let mut environment: HashMap<String, i128> = HashMap::new();
         let result = expr.evaluate(&mut environment).unwrap();
         assert_eq!(result, 23);
     }
@@ -309,7 +317,7 @@ mod tests {
             .unwrap()
             .build_syntax_tree()
             .unwrap();
-        let mut environment: HashMap<String, i32> = HashMap::new();
+        let mut environment: HashMap<String, i128> = HashMap::new();
         let _ = exp.evaluate(&mut environment).unwrap();
         let tokens = lexer::Tokens::get_tokens("age".to_string());
         let result = TokStream::from_tokens(tokens)

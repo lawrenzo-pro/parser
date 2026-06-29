@@ -18,7 +18,7 @@ pub enum Tokens {
 #[derive(Debug, Clone, Eq, PartialEq)]
 pub enum ExprTokens {
     Op(Tokens),
-    Num(i32),
+    Num(i128),
     Ident(String),
     LeftParen,
     RightParen,
