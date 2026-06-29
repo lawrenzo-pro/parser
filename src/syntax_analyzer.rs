@@ -52,6 +52,7 @@ fn fact(n: i128) -> Result<i128, String> {
     Ok(result)
 }
 impl TokStream {
+    #[cfg(test)]
     pub fn new(input: Vec<ExprTokens>) -> Self {
         Self { tokens: input }
     }
@@ -181,7 +182,7 @@ impl TokStream {
                 ExprTokens::Op(Tokens::Fact) => {
                     let operand = stack
                         .pop()
-                        .ok_or("Error: Mismatched operator: missing operand for factorial")?;
+                        .ok_or("Missing operand for factorial")?;
                     stack.push(Expression::UnaryOperation {
                         operator: Tokens::Fact,
                         operand: Box::new(operand),
@@ -299,9 +300,9 @@ mod tests {
             ExprTokens::Num(12),
             ExprTokens::Op(lexer::Tokens::Add),
         ];
-        let tok_expected = TokStream { tokens: expected };
+        let tok_expected = TokStream::new(expected);
         let after_shunt = expr.shunting_yard().unwrap();
-        assert_eq!(after_shunt.tokens, tok_expected.tokens);
+        assert_eq!(after_shunt, tok_expected);
     }
     #[test]
     fn shunting_yard_assign_test() {
@@ -314,8 +315,9 @@ mod tests {
             ExprTokens::Op(lexer::Tokens::Add),
             ExprTokens::Op(lexer::Tokens::Equals),
         ];
+        let expected = TokStream::new(expected);
         let after_shunt = expr.shunting_yard().unwrap();
-        assert_eq!(after_shunt.tokens, expected);
+        assert_eq!(after_shunt, expected);
     }
     #[test]
     fn eval_expression() {
