@@ -240,9 +240,9 @@ impl Expression {
                 Ok(eval_result)
             }
             Expression::UnaryOperation { operator, operand } => {
-                let val = operand.evaluate(env)?;
+                let val :i128 = operand.evaluate(env)?;
                 match operator {
-                    Tokens::UnaryMinus => Ok(-val),
+                    Tokens::UnaryMinus => val.checked_neg().ok_or_else(|| "Negation resulted in overflow".to_string()),
                     Tokens::Fact => fact(val),
                     _ => Err("Invalid unary operation".to_string()),
                 }
