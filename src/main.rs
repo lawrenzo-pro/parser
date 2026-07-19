@@ -5,7 +5,7 @@ use std::{
 };
 
 fn main() {
-    let mut environment: HashMap<String, i128> = HashMap::new();
+    let mut environment: HashMap<String, f64> = HashMap::new();
     loop {
         let mut buff = String::new();
         print!(">> ");

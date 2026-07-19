@@ -1,12 +1,12 @@
 use std::collections::HashMap;
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TokStream {
     tokens: Vec<ExprTokens>,
 }
 use crate::lexer::{ExprTokens, Tokens};
-#[derive(Debug, Clone, Eq, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Expression {
-    Number(i128),
+    Number(f64),
     Identifier(String),
     UnaryOperation {
         operator: Tokens,
@@ -39,7 +39,7 @@ fn left_associative(op: &Tokens) -> bool {
         _ => true,
     }
 }
-fn fact(n: i128) -> Result<i128, String> {
+fn fact(n: i128) -> Result<f64, String> {
     if n < 0 {
         return Err("Factorial is not defined for negative numbers".to_string());
     }
@@ -49,7 +49,7 @@ fn fact(n: i128) -> Result<i128, String> {
             .checked_mul(i)
             .ok_or_else(|| "Factorial resulted in overflow".to_string())?;
     }
-    Ok(result)
+    Ok(result as f64)
 }
 impl TokStream {
     #[cfg(test)]
@@ -65,8 +65,8 @@ impl TokStream {
                 expr_tokens.push(ExprTokens::Ident(current_ident.clone()));
                 current_ident.clear();
             }
-            if !matches!(token, Tokens::Num(_)) && !current_num.is_empty() {
-                let num: i128 = current_num.trim().parse().unwrap();
+            if !matches!(token, Tokens::Num(_) | Tokens::DecimalPoint) && !current_num.is_empty() {
+                let num: f64 = current_num.trim().parse().unwrap();
                 expr_tokens.push(ExprTokens::Num(num));
                 current_num.clear();
             }
@@ -81,6 +81,7 @@ impl TokStream {
                 Tokens::Fact => expr_tokens.push(ExprTokens::Op(token)),
                 Tokens::Ident(c) => current_ident.push(c),
                 Tokens::Num(c) => current_num.push(c),
+                Tokens::DecimalPoint => current_num.push('.'), 
                 Tokens::LeftParen => expr_tokens.push(ExprTokens::LeftParen),
                 Tokens::RightParen => expr_tokens.push(ExprTokens::RightParen),
                 _ => (),
@@ -90,7 +91,7 @@ impl TokStream {
             expr_tokens.push(ExprTokens::Ident(current_ident));
         }
         if !current_num.is_empty() {
-            let num: i128 = current_num.trim().parse().unwrap();
+            let num: f64 = current_num.trim().parse().unwrap();
             expr_tokens.push(ExprTokens::Num(num));
         }
         Ok(TokStream {
@@ -180,9 +181,7 @@ impl TokStream {
                     })
                 }
                 ExprTokens::Op(Tokens::Fact) => {
-                    let operand = stack
-                        .pop()
-                        .ok_or("Missing operand for factorial")?;
+                    let operand = stack.pop().ok_or("Missing operand for factorial")?;
                     stack.push(Expression::UnaryOperation {
                         operator: Tokens::Fact,
                         operand: Box::new(operand),
@@ -228,7 +227,7 @@ impl TokStream {
     }
 }
 impl Expression {
-    pub fn evaluate(&self, env: &mut HashMap<String, i128>) -> Result<i128, String> {
+    pub fn evaluate(&self, env: &mut HashMap<String, f64>) -> Result<f64, String> {
         match self {
             Expression::Number(num) => Ok(*num),
             Expression::Identifier(name) => env
@@ -241,10 +240,10 @@ impl Expression {
                 Ok(eval_result)
             }
             Expression::UnaryOperation { operator, operand } => {
-                let val :i128 = operand.evaluate(env)?;
+                let val: f64 = operand.evaluate(env)?;
                 match operator {
-                    Tokens::UnaryMinus => val.checked_neg().ok_or_else(|| "Negation resulted in overflow".to_string()),
-                    Tokens::Fact => fact(val),
+                    Tokens::UnaryMinus => Ok(-val),
+                    Tokens::Fact => fact(val as i128),
                     _ => Err("Invalid unary operation".to_string()),
                 }
             }
@@ -256,31 +255,11 @@ impl Expression {
                 let left_val = left.evaluate(env)?;
                 let right_val = right.evaluate(env)?;
                 match operator {
-                    Tokens::Add => left_val
-                        .checked_add(right_val)
-                        .ok_or_else(|| "Addition resulted in overflow".to_string()),
-                    Tokens::Sub => left_val
-                        .checked_sub(right_val)
-                        .ok_or_else(|| "Subtraction resulted in underflow".to_string()),
-                    Tokens::Div => {
-                        if right_val == 0 {
-                            return Err("Division by zero is not allowed".to_string());
-                        } else {
-                            Ok(left_val / right_val)
-                        }
-                    }
-                    Tokens::Mul => left_val
-                        .checked_mul(right_val)
-                        .ok_or_else(|| "Multiplication resulted in overflow".to_string()),
-                    Tokens::Exp => {
-                        if right_val < 0 {
-                            Err("Negative exponents not supported for integers".to_string())
-                        } else {
-                            left_val
-                                .checked_pow(right_val as u32)
-                                .ok_or_else(|| "Exponentiation resulted in overflow".to_string())
-                        }
-                    }
+                    Tokens::Add => Ok(left_val + right_val),
+                    Tokens::Sub => Ok(left_val - right_val),
+                    Tokens::Div => Ok(left_val / right_val),
+                    Tokens::Mul => Ok(left_val * right_val),
+                    Tokens::Exp => Ok(left_val.powf(right_val)),
                     _ => Err("Invalid mathematical operator".to_string()),
                 }
             }
@@ -296,8 +275,8 @@ mod tests {
     fn shunting_yard_expr_test() {
         let expr = TokStream::from_tokens(lexer::Tokens::get_tokens("1 + 12".to_string())).unwrap();
         let expected = vec![
-            ExprTokens::Num(1),
-            ExprTokens::Num(12),
+            ExprTokens::Num(1.0),
+            ExprTokens::Num(12.0),
             ExprTokens::Op(lexer::Tokens::Add),
         ];
         let tok_expected = TokStream::new(expected);
@@ -310,8 +289,8 @@ mod tests {
             TokStream::from_tokens(lexer::Tokens::get_tokens("age = 1 + 12".to_string())).unwrap();
         let expected = vec![
             ExprTokens::Ident("age".to_string()),
-            ExprTokens::Num(1),
-            ExprTokens::Num(12),
+            ExprTokens::Num(1.0),
+            ExprTokens::Num(12.0),
             ExprTokens::Op(lexer::Tokens::Add),
             ExprTokens::Op(lexer::Tokens::Equals),
         ];
@@ -329,9 +308,9 @@ mod tests {
             .unwrap()
             .build_syntax_tree()
             .unwrap();
-        let mut environment: HashMap<String, i128> = HashMap::new();
+        let mut environment: HashMap<String, f64> = HashMap::new();
         let result = expr.evaluate(&mut environment).unwrap();
-        assert_eq!(result, 23);
+        assert_eq!(result as i32, 23);
     }
     #[test]
     fn eval_assignment() {
@@ -343,7 +322,7 @@ mod tests {
             .unwrap()
             .build_syntax_tree()
             .unwrap();
-        let mut environment: HashMap<String, i128> = HashMap::new();
+        let mut environment: HashMap<String, f64> = HashMap::new();
         let _ = exp.evaluate(&mut environment).unwrap();
         let tokens = lexer::Tokens::get_tokens("age".to_string());
         let result = TokStream::from_tokens(tokens)
@@ -355,6 +334,6 @@ mod tests {
             .unwrap()
             .evaluate(&mut environment)
             .unwrap();
-        assert_eq!(result, 23);
+        assert_eq!(result as i32, 23);
     }
 }

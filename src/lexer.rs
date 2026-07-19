@@ -8,6 +8,7 @@ pub enum Tokens {
     Exp,
     Fact,
     Equals,
+    DecimalPoint,
     Num(char),
     Ident(char),
     LeftParen,
@@ -16,10 +17,10 @@ pub enum Tokens {
     Newline,
     Invalid,
 }
-#[derive(Debug, Clone, Eq, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ExprTokens {
     Op(Tokens),
-    Num(i128),
+    Num(f64),
     Ident(String),
     LeftParen,
     RightParen,
@@ -43,6 +44,7 @@ impl Tokens {
                 '=' => tokens.push(Self::Equals),
                 '(' => tokens.push(Self::LeftParen),
                 ')' => tokens.push(Self::RightParen),
+                '.' => tokens.push(Self::DecimalPoint),
                 _ => tokens.push(Self::Invalid),
             }
         }
@@ -81,9 +83,9 @@ mod tests {
     fn calculation_expression_to_exprtokens() {
         let expr = Tokens::get_tokens(String::from("11+36"));
         let expected_out = vec![
-            ExprTokens::Num(11),
+            ExprTokens::Num(11.0),
             ExprTokens::Op(Tokens::Add),
-            ExprTokens::Num(36),
+            ExprTokens::Num(36.0),
         ];
         let expr = TokStream::from_tokens(expr).unwrap();
         assert_eq!(expr, TokStream::new(expected_out));
@@ -94,7 +96,7 @@ mod tests {
         let expected_out = vec![
             ExprTokens::Ident(String::from("age")),
             ExprTokens::Op(Tokens::Equals),
-            ExprTokens::Num(36),
+            ExprTokens::Num(36.0),
         ];
         let expr = TokStream::from_tokens(expr).unwrap();
         assert_eq!(expr, TokStream::new(expected_out));
